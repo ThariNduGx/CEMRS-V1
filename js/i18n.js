@@ -191,7 +191,19 @@
       "public.registrationPlaceholder":"CIDA-WL-2026-001",
       "public.typeOfMachinery":        "Type of Machinery",
       "public.countryOfOrigin":        "Country of Origin",
-      "public.registrationDates":      "Registration Dates"
+      "public.registrationDates":      "Registration Dates",
+
+      /* ── Maintenance workflow ── */
+      "maintenance.submitToCida":          "Submit to CIDA",
+      "maintenance.pendingApproval":       "Pending Approval",
+      "maintenance.approved":              "Approved",
+      "maintenance.rejected":              "Rejected",
+      "maintenance.soonExpiring":          "Soon Expiring",
+      "maintenance.renewalRequired":       "Annual Renewal Required",
+      "maintenance.expiryDate":            "Expiry Date",
+      "maintenance.renewalAlertHeading":   "Maintenance Renewal Alert",
+      "maintenance.renewalAlertTitle":     "Maintenance Records Require Annual Renewal",
+      "maintenance.submittedFeedback":     "Maintenance report submitted to CIDA for review."
     },
 
     si: {
@@ -367,7 +379,19 @@
       "public.registrationPlaceholder":"CIDA-WL-2026-001",
       "public.typeOfMachinery":        "යන්ත්‍රෝපකරණ වර්ගය",
       "public.countryOfOrigin":        "නිෂ්පාදන රට",
-      "public.registrationDates":      "ලියාපදිංචි දිනයන්"
+      "public.registrationDates":      "ලියාපදිංචි දිනයන්",
+
+      /* ── Maintenance workflow ── */
+      "maintenance.submitToCida":          "CIDA වෙත ඉදිරිපත් කරන්න",
+      "maintenance.pendingApproval":       "අනුමැතිය බලාපොරොත්තුවෙන්",
+      "maintenance.approved":              "අනුමත",
+      "maintenance.rejected":              "ප්‍රතික්ෂේප",
+      "maintenance.soonExpiring":          "ශීඝ්‍රයෙන් කල් ඉකුත් වේ",
+      "maintenance.renewalRequired":       "වාර්ෂික අලුත් කිරීම අවශ්‍යයි",
+      "maintenance.expiryDate":            "කල් ඉකුත්වීමේ දිනය",
+      "maintenance.renewalAlertHeading":   "නඩත්තු අලුත් කිරීමේ අනතුරු ඇඟවීම",
+      "maintenance.renewalAlertTitle":     "නඩත්තු වාර්තා වාර්ෂික අලුත් කිරීම අවශ්‍යයි",
+      "maintenance.submittedFeedback":     "නඩත්තු වාර්තාව සමාලෝචනය සඳහා CIDA වෙත ඉදිරිපත් කෙරිණි."
     },
 
     ta: {
@@ -539,7 +563,19 @@
       "public.registrationPlaceholder":"CIDA-WL-2026-001",
       "public.typeOfMachinery":        "இயந்திர வகை",
       "public.countryOfOrigin":        "தயாரிப்பு நாடு",
-      "public.registrationDates":      "பதிவு தேதிகள்"
+      "public.registrationDates":      "பதிவு தேதிகள்",
+
+      /* ── Maintenance workflow ── */
+      "maintenance.submitToCida":          "CIDA-விற்கு சமர்பிக்கவும்",
+      "maintenance.pendingApproval":       "அனுமதி நிலுவையில் உள்ளது",
+      "maintenance.approved":              "அனுமதிக்கப்பட்டது",
+      "maintenance.rejected":              "நிராகரிக்கப்பட்டது",
+      "maintenance.soonExpiring":          "விரைவில் காலாவதியாகும்",
+      "maintenance.renewalRequired":       "வருடாந்திர புதுப்பித்தல் தேவை",
+      "maintenance.expiryDate":            "காலாவதி தேதி",
+      "maintenance.renewalAlertHeading":   "பராமரிப்பு புதுப்பித்தல் எச்சரிக்கை",
+      "maintenance.renewalAlertTitle":     "பராமரிப்பு பதிவுகளுக்கு வருடாந்திர புதுப்பித்தல் தேவை",
+      "maintenance.submittedFeedback":     "பராமரிப்பு அறிக்கை மதிப்பாய்விற்காக CIDA-விற்கு சமர்பிக்கப்பட்டது."
     }
   };
 

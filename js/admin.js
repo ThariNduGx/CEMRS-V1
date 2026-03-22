@@ -164,14 +164,24 @@
     var today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    var rows = records.filter(function (record) {
-      var maintenanceTime = new Date(record.maintenanceDate || "").getTime();
-      var daysUntil = Math.round((maintenanceTime - today.getTime()) / DAY);
-
-      return record.status === "overdue" || (record.status !== "completed" && daysUntil >= 0 && daysUntil <= settings.notificationWindow);
+    // New pending submissions from owners awaiting admin review
+    var pendingRows = records.filter(function (record) {
+      return record.status === "pending";
     });
 
-    if (!rows.length) {
+    // Legacy operational alerts (overdue / upcoming maintenance dates)
+    var operationalRows = records.filter(function (record) {
+      var maintenanceTime = new Date(record.maintenanceDate || "").getTime();
+      var daysUntil = Math.round((maintenanceTime - today.getTime()) / DAY);
+      return record.status === "overdue" ||
+        (record.status !== "completed" && record.status !== "pending" &&
+         record.status !== "approved" && record.status !== "rejected" &&
+         daysUntil >= 0 && daysUntil <= settings.notificationWindow);
+    });
+
+    var totalAlerts = pendingRows.length + operationalRows.length;
+
+    if (!totalAlerts) {
       alerts.innerHTML = '<li class="alert-card" style="text-align:center; padding: 2rem 1rem;"><strong>No active alerts.</strong><span style="display:block; margin-top:0.5rem;">Maintenance notifications will appear here.</span></li>';
       if (badge) badge.hidden = true;
       return;
@@ -179,29 +189,42 @@
 
     if (badge) badge.hidden = false;
 
-    alerts.innerHTML = rows
-      .map(function (record) {
-        var isOverdue = record.status === "overdue";
-        var toneClass = isOverdue ? "color: var(--danger);" : "color: var(--warning);";
-        return (
-          '<li class="alert-card">' +
-          '<div style="display:flex; justify-content:space-between; align-items:flex-start;">' +
-          "<strong>" + CIDA_UTILS.escapeHtml(record.equipmentId) + "</strong>" +
-          '<span style="font-weight:600; font-size: 0.8rem; text-transform:uppercase; ' + toneClass + '">' +
-          CIDA_UTILS.escapeHtml(formatStatus(record.status)) +
-          "</span>" +
-          '</div>' +
-          '<span style="color: var(--text-main);">' + CIDA_UTILS.escapeHtml(record.equipmentName) + '</span>' +
-          '<span style="font-size: 0.85rem;">' +
-          "Date: " +
-          CIDA_UTILS.escapeHtml(record.maintenanceDate || "-") +
-          " &bull; " +
-          CIDA_UTILS.escapeHtml(record.location) +
-          "</span>" +
-          "</li>"
-        );
-      })
-      .join("");
+    var pendingItems = pendingRows.map(function (record) {
+      return (
+        '<li class="alert-card">' +
+        '<div style="display:flex; justify-content:space-between; align-items:flex-start;">' +
+        "<strong>" + CIDA_UTILS.escapeHtml(record.equipmentName) + "</strong>" +
+        '<span style="font-weight:600; font-size: 0.8rem; text-transform:uppercase; color: var(--primary);">New Submission</span>' +
+        '</div>' +
+        '<span style="color: var(--text-main);">Pending Review — ' + CIDA_UTILS.escapeHtml(record.equipmentId) + '</span>' +
+        '<span style="font-size: 0.85rem;">Date: ' + CIDA_UTILS.escapeHtml(record.maintenanceDate || "-") + '</span>' +
+        "</li>"
+      );
+    });
+
+    var operationalItems = operationalRows.map(function (record) {
+      var isOverdue = record.status === "overdue";
+      var toneClass = isOverdue ? "color: var(--danger);" : "color: var(--warning);";
+      return (
+        '<li class="alert-card">' +
+        '<div style="display:flex; justify-content:space-between; align-items:flex-start;">' +
+        "<strong>" + CIDA_UTILS.escapeHtml(record.equipmentId) + "</strong>" +
+        '<span style="font-weight:600; font-size: 0.8rem; text-transform:uppercase; ' + toneClass + '">' +
+        CIDA_UTILS.escapeHtml(formatStatus(record.status)) +
+        "</span>" +
+        '</div>' +
+        '<span style="color: var(--text-main);">' + CIDA_UTILS.escapeHtml(record.equipmentName) + '</span>' +
+        '<span style="font-size: 0.85rem;">' +
+        "Date: " +
+        CIDA_UTILS.escapeHtml(record.maintenanceDate || "-") +
+        " &bull; " +
+        CIDA_UTILS.escapeHtml(record.location) +
+        "</span>" +
+        "</li>"
+      );
+    });
+
+    alerts.innerHTML = pendingItems.concat(operationalItems).join("");
   }
 
   var adminStatusChart = null;
@@ -305,6 +328,7 @@
     var records = await getMaintenanceRecords();
     renderAlerts(records);
     await renderRegistrationSummary();
+    await loadPendingMaintenance();
   }
 
   // ─── Priority 3: Admin Machinery Review Queue ─────────────────────────────
@@ -467,40 +491,167 @@
     }
   }
 
-  function wireAdminReportForm() {
-    var form = document.getElementById("admin-maintenance-report-form");
-    var feedback = document.getElementById("admin-report-feedback");
-    if (!form) {
-      return;
+  // Maintenance document keys used in owner maintenance submissions
+  var maintenanceDocDefs = [
+    { key: "motorTrafficRegistrationCertificate", label: "Motor Traffic Registration Certificate" },
+    { key: "revenueLicense", label: "Revenue License" },
+    { key: "revenueReport", label: "Revenue Report" },
+  ];
+
+  async function openMaintenanceDocumentPreview(filename, label) {
+    var modal = document.getElementById("admin-document-modal");
+    var content = document.getElementById("admin-document-content");
+    if (!modal || !content || !filename) return;
+
+    if (!modal.dataset.wired) {
+      modal.dataset.wired = "1";
+      modal.querySelectorAll("[data-admin-close-doc-modal]").forEach(function (el) {
+        el.addEventListener("click", function () {
+          modal.dispatchEvent(new Event("close-doc"));
+          modal.hidden = true;
+          document.body.classList.remove("modal-open");
+        });
+      });
     }
 
-    form.addEventListener("submit", async function (event) {
-      event.preventDefault();
-      CIDA_UTILS.setFeedback(feedback, "Submitting...", "info");
+    content.innerHTML = '<p class="muted" style="text-align:center;padding:2rem 1rem;">Loading document\u2026</p>';
+    modal.hidden = false;
+    document.body.classList.add("modal-open");
 
-      var formData = new FormData(form);
-      var payload = {
-        equipmentName: String(formData.get("equipmentName") || "").trim(),
-        equipmentId: String(formData.get("equipmentId") || "").trim(),
-        maintenanceDate: String(formData.get("maintenanceDate") || ""),
-        maintenanceType: String(formData.get("maintenanceType") || "service"),
-        status: String(formData.get("status") || "scheduled"),
-        location: String(formData.get("location") || "").trim(),
-        site: String(formData.get("site") || "").trim(),
-        documents: {},
-        createdAt: Date.now(),
-      };
+    try {
+      var session = JSON.parse(sessionStorage.getItem("cida_session") || "null");
+      var token = session && session.token ? session.token : "";
+      var response = await fetch("api/documents/" + encodeURIComponent(filename), {
+        headers: { "Authorization": "Bearer " + token }
+      });
 
-      var result = await CIDA_DB.insert("maintenance", payload);
-      if (result) {
-        form.reset();
-        CIDA_UTILS.setFeedback(feedback, "Maintenance report submitted successfully.", "success");
+      if (!response.ok) {
+        content.innerHTML = '<p class="muted" style="text-align:center;padding:2rem 1rem;">Document not found on server.</p>';
+        return;
+      }
+
+      var blob = await response.blob();
+      var objectUrl = URL.createObjectURL(blob);
+      var ext = filename.split(".").pop().toLowerCase();
+      var heading = '<h3 style="margin:0 0 .75rem">' + CIDA_UTILS.escapeHtml(label) + '</h3>';
+
+      function revokeOnClose() {
+        URL.revokeObjectURL(objectUrl);
+        modal.removeEventListener("close-doc", revokeOnClose);
+      }
+      modal.addEventListener("close-doc", revokeOnClose, { once: true });
+
+      if (ext === "pdf") {
+        content.innerHTML = heading +
+          '<iframe src="' + objectUrl + '#toolbar=1" style="width:100%;height:72vh;border:none;border-radius:6px;background:#f4f4f5;"></iframe>';
+      } else if (["jpg", "jpeg", "png", "gif", "webp"].includes(ext)) {
+        content.innerHTML = heading +
+          '<div style="text-align:center;overflow:auto;max-height:72vh;">' +
+          '<img src="' + objectUrl + '" style="max-width:100%;border-radius:6px;" alt="' + CIDA_UTILS.escapeHtml(label) + '">' +
+          '</div>';
+      } else {
+        content.innerHTML = heading +
+          '<p class="muted">Preview not available for this file type. <a href="' + objectUrl + '" download="' + CIDA_UTILS.escapeHtml(filename) + '">Download file</a></p>';
+      }
+    } catch (e) {
+      content.innerHTML = '<p class="muted" style="text-align:center;padding:2rem 1rem;">Failed to load document.</p>';
+    }
+  }
+
+  async function adminReviewMaintenanceRecord(id, status, feedbackEl) {
+    CIDA_UTILS.setFeedback(feedbackEl, "Updating...", "info");
+    try {
+      var response = await fetch("api/maintenance/" + encodeURIComponent(id), {
+        method: "PATCH",
+        headers: authHeaders(true),
+        body: JSON.stringify({ status: status })
+      });
+      var result = await response.json();
+      if (result.success) {
+        var msg = status === "approved" ? "Maintenance record approved." : "Maintenance record rejected.";
+        CIDA_UTILS.setFeedback(feedbackEl, msg, "success");
+        await loadPendingMaintenance();
         var records = await getMaintenanceRecords();
         renderAlerts(records);
       } else {
-        CIDA_UTILS.setFeedback(feedback, "Failed to submit report. Please try again.", "error");
+        CIDA_UTILS.setFeedback(feedbackEl, result.message || "Failed to update record.", "error");
       }
-    });
+    } catch (e) {
+      CIDA_UTILS.setFeedback(feedbackEl, "Network error updating maintenance record.", "error");
+    }
+  }
+
+  async function loadPendingMaintenance() {
+    var tbody = document.getElementById("admin-pending-maintenance-body");
+    var feedback = document.getElementById("admin-maintenance-review-feedback");
+    if (!tbody) return;
+
+    try {
+      var allRecords = await getMaintenanceRecords();
+      var pending = allRecords.filter(function (r) { return r.status === "pending"; });
+
+      if (!pending.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="muted" style="text-align:center;">No pending maintenance records awaiting review.</td></tr>';
+        return;
+      }
+
+      if (!_usersMapCache) {
+        var users = await CIDA_DB.getData("users");
+        _usersMapCache = users.reduce(function (acc, u) { acc[u.id] = u; return acc; }, {});
+      }
+      var usersMap = _usersMapCache;
+
+      tbody.innerHTML = pending.map(function (r) {
+        var owner = (r.ownerId && usersMap[r.ownerId]) ? usersMap[r.ownerId] : null;
+        var ownerName = owner ? owner.name : (r.ownerId ? "Unknown Owner" : "\u2014");
+        var docButtons = maintenanceDocDefs
+          .filter(function (d) { return r.documents && r.documents[d.key]; })
+          .map(function (d) {
+            return '<button type="button" class="button button--ghost js-maint-view-doc" ' +
+              'data-filename="' + CIDA_UTILS.escapeHtml(r.documents[d.key]) + '" ' +
+              'data-label="' + CIDA_UTILS.escapeHtml(d.label) + '" ' +
+              'style="font-size:.78rem;padding:.2rem .55rem;">' +
+              CIDA_UTILS.escapeHtml(d.label) +
+              '</button>';
+          }).join("");
+
+        return "<tr>" +
+          "<td><strong>" + CIDA_UTILS.escapeHtml(ownerName) + "</strong></td>" +
+          "<td>" + CIDA_UTILS.escapeHtml(r.equipmentName) +
+            "<br><span class='muted' style='font-size:.8em'>" + CIDA_UTILS.escapeHtml(r.equipmentId) + "</span></td>" +
+          "<td>" + CIDA_UTILS.escapeHtml(r.maintenanceDate || "-") + "</td>" +
+          "<td>" + CIDA_UTILS.escapeHtml(formatType(r.maintenanceType)) + "</td>" +
+          '<td><div class="action-row action-row--stack">' + (docButtons || '<span class="muted">None</span>') + "</div></td>" +
+          "<td>" + CIDA_UTILS.escapeHtml(r.createdAt ? CIDA_UTILS.formatDate(r.createdAt) : "-") + "</td>" +
+          '<td><div class="action-row">' +
+          '<button class="button button--primary js-maint-approve" data-id="' + CIDA_UTILS.escapeHtml(r.id) + '">Approve</button>' +
+          '<button class="button button--ghost js-maint-reject" data-id="' + CIDA_UTILS.escapeHtml(r.id) + '">Reject</button>' +
+          "</div></td></tr>";
+      }).join("");
+
+      tbody.querySelectorAll(".js-maint-view-doc").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          openMaintenanceDocumentPreview(this.dataset.filename, this.dataset.label);
+        });
+      });
+
+      tbody.querySelectorAll(".js-maint-approve").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+          await adminReviewMaintenanceRecord(this.dataset.id, "approved", feedback);
+        });
+      });
+
+      tbody.querySelectorAll(".js-maint-reject").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+          var reason = window.prompt("Enter reason for rejection (optional):");
+          if (reason === null) return;
+          await adminReviewMaintenanceRecord(this.dataset.id, "rejected", feedback);
+        });
+      });
+    } catch (e) {
+      console.error(e);
+      CIDA_UTILS.setFeedback(feedback, "Failed to load pending maintenance records.", "error");
+    }
   }
 
   function wireSettings() {
@@ -740,6 +891,9 @@
           panel.style.display = panel.id === targetId ? "" : "none";
         });
 
+        if (targetId === "maintenance-pending-section") {
+          loadPendingMaintenance();
+        }
         if (targetId === "pending-machinery-section") {
           loadPendingMachinery();
         }
@@ -782,7 +936,6 @@
       });
     }
 
-    wireAdminReportForm();
     wireSettings();
     wireNavigation();
     await renderAll();

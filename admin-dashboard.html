@@ -45,7 +45,7 @@
   <main class="page-shell workspace-shell">
     <nav class="panel workspace-nav">
       <p class="eyebrow">Admin</p>
-      <a href="#admin-report-section">Submit Report</a>
+      <a href="#maintenance-pending-section">Pending Maintenance</a>
       <a href="#registration-summary-section">Registration Summary</a>
       <a href="#pending-machinery-section">Machinery Review</a>
       <a href="#contractors-management-section">Contractor Management</a>
@@ -55,56 +55,36 @@
 
     <div class="workspace-main">
 
-      <!-- Submit Maintenance Report -->
-      <section id="admin-report-section" class="panel">
+      <!-- Pending Maintenance Review -->
+      <section id="maintenance-pending-section" class="panel">
         <div class="section-head">
           <div>
             <p class="eyebrow">Maintenance</p>
-            <h2>Submit Maintenance Report</h2>
+            <h2>Pending Maintenance Review</h2>
           </div>
         </div>
+        <p class="muted" style="margin-bottom:1rem;">Review maintenance reports submitted by equipment owners. View attached documents before approving or rejecting.</p>
 
-        <form id="admin-maintenance-report-form" class="grid-form">
-          <label>
-            <span>Equipment Name</span>
-            <input type="text" name="equipmentName" required placeholder="e.g. CAT 320 Excavator">
-          </label>
-          <label>
-            <span>Equipment Reg No / ID</span>
-            <input type="text" name="equipmentId" required placeholder="e.g. EX-2024-001">
-          </label>
-          <label>
-            <span>Maintenance Date</span>
-            <input type="date" name="maintenanceDate" required>
-          </label>
-          <label>
-            <span>Maintenance Type</span>
-            <select name="maintenanceType" required>
-              <option value="service">Service</option>
-              <option value="repair">Repair</option>
-            </select>
-          </label>
-          <label>
-            <span>Status</span>
-            <select name="status" required>
-              <option value="scheduled">Scheduled</option>
-              <option value="in_progress">In Progress</option>
-              <option value="completed">Completed</option>
-              <option value="overdue">Overdue</option>
-            </select>
-          </label>
-          <label>
-            <span>Location</span>
-            <input type="text" name="location" required placeholder="e.g. Colombo">
-          </label>
-          <label class="grid-span-2">
-            <span>Site</span>
-            <input type="text" name="site" required placeholder="e.g. Site A">
-          </label>
-          <button class="button button--primary grid-span-2" type="submit" style="margin-top: 1rem;">Submit Report</button>
-        </form>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Owner</th>
+                <th>Equipment</th>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Documents</th>
+                <th>Submitted</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-pending-maintenance-body">
+              <tr><td colspan="7" class="muted" style="text-align:center;">Loading pending records...</td></tr>
+            </tbody>
+          </table>
+        </div>
 
-        <div id="admin-report-feedback" class="feedback" aria-live="polite"></div>
+        <div id="admin-maintenance-review-feedback" class="feedback" aria-live="polite"></div>
       </section>
 
       <!-- Pending Machinery Applications — Priority 3 -->
