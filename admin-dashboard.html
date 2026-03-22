@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <style>body { background-color: #f1f5f9; }</style>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="admin-dashboard">
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">Admin Workspace</p>
+      <h1>Admin Dashboard</h1>
+    </div>
+    <div class="topbar__actions">
+      <div class="lang-toggle">
+        <button class="button button--ghost lang-btn" data-lang="en">EN</button>
+        <button class="button button--ghost lang-btn" data-lang="si">සිං</button>
+        <button class="button button--ghost lang-btn" data-lang="ta">தமிழ்</button>
+      </div>
+      <div class="dropdown-wrapper">
+        <button id="notification-button" class="button button--ghost icon-button" type="button" aria-label="Notifications">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span id="notification-badge" class="badge-dot" hidden></span>
+        </button>
+        <div id="notification-dropdown" class="dropdown-menu" hidden>
+          <div class="dropdown-header">
+            <h3>Alerts &amp; Notifications</h3>
+          </div>
+          <ul id="maintenance-alerts-list" class="alerts-list dropdown-list"></ul>
+        </div>
+      </div>
+      <a class="button button--ghost" href="help.html">Help</a>
+      <span id="admin-user-summary" class="pill"></span>
+      <button id="logout-button" class="button button--ghost" type="button">Logout</button>
+    </div>
+  </header>
+
+  <main class="page-shell workspace-shell">
+    <nav class="panel workspace-nav">
+      <p class="eyebrow">Admin</p>
+      <a href="#admin-report-section">Submit Report</a>
+      <a href="#registration-summary-section">Registration Summary</a>
+      <a href="#pending-machinery-section">Machinery Review</a>
+      <a href="#contractors-management-section">Contractor Management</a>
+      <a href="#rental-requests-section">Rental Requests</a>
+      <a href="#maintenance-settings-section">Settings</a>
+    </nav>
+
+    <div class="workspace-main">
+
+      <!-- Submit Maintenance Report -->
+      <section id="admin-report-section" class="panel">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Maintenance</p>
+            <h2>Submit Maintenance Report</h2>
+          </div>
+        </div>
+
+        <form id="admin-maintenance-report-form" class="grid-form">
+          <label>
+            <span>Equipment Name</span>
+            <input type="text" name="equipmentName" required placeholder="e.g. CAT 320 Excavator">
+          </label>
+          <label>
+            <span>Equipment Reg No / ID</span>
+            <input type="text" name="equipmentId" required placeholder="e.g. EX-2024-001">
+          </label>
+          <label>
+            <span>Maintenance Date</span>
+            <input type="date" name="maintenanceDate" required>
+          </label>
+          <label>
+            <span>Maintenance Type</span>
+            <select name="maintenanceType" required>
+              <option value="service">Service</option>
+              <option value="repair">Repair</option>
+            </select>
+          </label>
+          <label>
+            <span>Status</span>
+            <select name="status" required>
+              <option value="scheduled">Scheduled</option>
+              <option value="in_progress">In Progress</option>
+              <option value="completed">Completed</option>
+              <option value="overdue">Overdue</option>
+            </select>
+          </label>
+          <label>
+            <span>Location</span>
+            <input type="text" name="location" required placeholder="e.g. Colombo">
+          </label>
+          <label class="grid-span-2">
+            <span>Site</span>
+            <input type="text" name="site" required placeholder="e.g. Site A">
+          </label>
+          <button class="button button--primary grid-span-2" type="submit" style="margin-top: 1rem;">Submit Report</button>
+        </form>
+
+        <div id="admin-report-feedback" class="feedback" aria-live="polite"></div>
+      </section>
+
+      <!-- Pending Machinery Applications — Priority 3 -->
+      <section id="pending-machinery-section" class="panel" style="display: none;">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Machinery Review</p>
+            <h2>Pending Applications</h2>
+          </div>
+        </div>
+        <p class="muted" style="margin-bottom:1rem;">Review submitted applications. Approved items are forwarded to the Director General for final certification.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Owner</th>
+                <th>Type</th>
+                <th>Model</th>
+                <th>Location</th>
+                <th>Documents</th>
+                <th>Submitted</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-pending-machinery-body">
+              <tr><td colspan="7" class="muted" style="text-align:center;">Loading applications...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="admin-machinery-feedback" class="feedback"></div>
+      </section>
+
+      <!-- Registration Summary -->
+      <section id="registration-summary-section" class="panel">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Registration Summary</p>
+            <h2>Equipment &amp; Owner Overview</h2>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card">
+            <span>Total Registered Equipment</span>
+            <strong id="summary-total-registered">0</strong>
+          </article>
+          <article class="stat-card">
+            <span>Approved Certificates</span>
+            <strong id="summary-total-approved">0</strong>
+          </article>
+          <article class="stat-card">
+            <span>Revoked Certificates</span>
+            <strong id="summary-total-revoked">0</strong>
+          </article>
+          <article class="stat-card">
+            <span>Registered Owners</span>
+            <strong id="summary-total-owners">0</strong>
+          </article>
+        </div>
+
+        <!-- Priority 4a: Applications by Status chart -->
+        <div class="report-grid" style="margin-top:2rem;">
+          <div>
+            <h3>Applications by Status</h3>
+            <div style="max-width:380px; margin:1rem auto;">
+              <canvas id="admin-status-chart" height="280"></canvas>
+            </div>
+          </div>
+
+          <!-- Priority 4b: Expiring Certificates panel -->
+          <div>
+            <h3>Certificates Expiring Within 30 Days</h3>
+            <ul id="admin-expiring-list" class="report-list" style="margin-top:1rem;"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Contractor Management -->
+      <section id="contractors-management-section" class="panel" style="display: none;">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Contractor Accounts</p>
+            <h2>Pending Approvals &amp; Registrations</h2>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Company Name</th>
+                <th>CIDA Number</th>
+                <th>Contact Name</th>
+                <th>Email / Phone</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-contractors-body">
+              <tr><td colspan="6" class="muted" style="text-align: center;">Loading contractors...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="admin-contractor-feedback" class="feedback"></div>
+      </section>
+
+      <!-- Rental Requests -->
+      <section id="rental-requests-section" class="panel" style="display: none;">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Rental Requests</p>
+            <h2>Contractor Rental Management</h2>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Contractor</th>
+                <th>Company</th>
+                <th>Machinery ID</th>
+                <th>Duration</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-rentals-body">
+              <tr><td colspan="6" class="muted" style="text-align: center;">Loading rental requests...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="admin-rental-feedback" class="feedback"></div>
+      </section>
+
+      <!-- Settings -->
+      <section id="maintenance-settings-section" class="panel" style="display: none;">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Settings</p>
+            <h2>Notification Preferences</h2>
+          </div>
+        </div>
+
+        <form id="maintenance-settings-form" class="grid-form">
+          <label>
+            <span>Notification Window (days)</span>
+            <input id="maintenance-notification-window" type="number" name="notificationWindow" min="1" max="30" value="7" required>
+          </label>
+          <button class="button button--primary" type="submit">Save Settings</button>
+        </form>
+
+        <div id="maintenance-settings-feedback" class="feedback" aria-live="polite"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Document preview modal -->
+  <div id="admin-document-modal" class="modal" hidden>
+    <div class="modal__backdrop" data-admin-close-doc-modal></div>
+    <div class="modal__panel">
+      <div class="modal__header">
+        <h2>Document Preview</h2>
+        <button class="button button--ghost" type="button" data-admin-close-doc-modal>Close</button>
+      </div>
+      <div id="admin-document-content"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/migration.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
