@@ -547,8 +547,81 @@
 
   // ─── Maintenance section ──────────────────────────────────────────────────
 
+  var MAINT_DAY_MS = 1000 * 60 * 60 * 24;
+  var MAINT_EXPIRY_DAYS = 365;
+  var MAINT_WARN_DAYS = 30;
+
   function formatMaintenanceStatus(status) {
     return String(status || "").replace(/_/g, " ").replace(/\b\w/g, function (l) { return l.toUpperCase(); });
+  }
+
+  function getMaintenanceExpiryTs(maintenanceDate) {
+    if (!maintenanceDate) return null;
+    var d = new Date(maintenanceDate);
+    if (isNaN(d.getTime())) return null;
+    return d.getTime() + MAINT_EXPIRY_DAYS * MAINT_DAY_MS;
+  }
+
+  function isMaintenanceSoonExpiring(record) {
+    if (record.status !== "approved") return false;
+    var expiry = getMaintenanceExpiryTs(record.maintenanceDate);
+    if (!expiry) return false;
+    var now = Date.now();
+    var daysLeft = (expiry - now) / MAINT_DAY_MS;
+    return daysLeft >= 0 && daysLeft <= MAINT_WARN_DAYS;
+  }
+
+  function isMaintenanceExpired(record) {
+    if (record.status !== "approved") return false;
+    var expiry = getMaintenanceExpiryTs(record.maintenanceDate);
+    if (!expiry) return false;
+    return Date.now() > expiry;
+  }
+
+  async function renderMaintenanceNotifications(ownerId) {
+    var container = document.getElementById("maintenance-notifications");
+    if (!container) return;
+
+    var records = await CIDA_DB.getData("maintenance", { ownerId: ownerId });
+    var expiring = records.filter(isMaintenanceSoonExpiring);
+    var expired = records.filter(isMaintenanceExpired);
+
+    if (!expiring.length && !expired.length) {
+      container.hidden = true;
+      container.innerHTML = "";
+      return;
+    }
+
+    container.hidden = false;
+    var items = [];
+
+    expired.forEach(function (r) {
+      items.push(
+        "<li>" + CIDA_UTILS.escapeHtml(r.equipmentName) +
+        " — <strong style=\"color:var(--danger)\">" +
+        getText("maintenance.renewalRequired", "Annual Renewal Required") +
+        "</strong></li>"
+      );
+    });
+
+    expiring.forEach(function (r) {
+      var expiry = getMaintenanceExpiryTs(r.maintenanceDate);
+      var daysLeft = Math.ceil((expiry - Date.now()) / MAINT_DAY_MS);
+      items.push(
+        "<li>" + CIDA_UTILS.escapeHtml(r.equipmentName) +
+        " — <strong style=\"color:var(--warning)\">" +
+        getText("maintenance.soonExpiring", "Soon Expiring") +
+        " (" + daysLeft + " day" + (daysLeft === 1 ? "" : "s") + " left)" +
+        "</strong></li>"
+      );
+    });
+
+    container.innerHTML =
+      "<div class=\"notice-banner__content\">" +
+      "<p class=\"eyebrow\">" + CIDA_UTILS.escapeHtml(getText("maintenance.renewalAlertHeading", "Maintenance Renewal Alert")) + "</p>" +
+      "<h2>" + CIDA_UTILS.escapeHtml(getText("maintenance.renewalAlertTitle", "Maintenance Records Require Annual Renewal")) + "</h2>" +
+      "<ul class=\"notice-list\">" + items.join("") + "</ul>" +
+      "</div>";
   }
 
   async function populateMaintenanceMachineDropdown(ownerId) {
@@ -586,19 +659,32 @@
     });
 
     if (!records.length) {
-      body.innerHTML = '<tr><td colspan="5" class="empty-state">No maintenance records submitted yet.</td></tr>';
+      body.innerHTML = '<tr><td colspan="6" class="empty-state">No maintenance records submitted yet.</td></tr>';
       return;
     }
 
     body.innerHTML = records
       .map(function (record) {
+        var expiry = getMaintenanceExpiryTs(record.maintenanceDate);
+        var expiryStr = expiry ? CIDA_UTILS.formatDate(expiry) : "—";
+        var expiryBadge = "";
+        if (isMaintenanceExpired(record)) {
+          expiryBadge = ' <span class="badge badge--rejected" style="font-size:.75em">' +
+            CIDA_UTILS.escapeHtml(getText("maintenance.renewalRequired", "Renewal Required")) + "</span>";
+        } else if (isMaintenanceSoonExpiring(record)) {
+          expiryBadge = ' <span class="badge badge--warning" style="font-size:.75em">' +
+            CIDA_UTILS.escapeHtml(getText("maintenance.soonExpiring", "Soon Expiring")) + "</span>";
+        }
+        var statusTone = record.status === "approved" ? "approved" :
+                         record.status === "rejected" ? "rejected" : "pending";
         return (
           "<tr>" +
           "<td>" + CIDA_UTILS.escapeHtml(record.equipmentName) + "</td>" +
           "<td>" + CIDA_UTILS.escapeHtml(record.maintenanceDate || "-") + "</td>" +
           "<td>" + CIDA_UTILS.escapeHtml(record.maintenanceType === "repair" ? "Repair" : "Service") + "</td>" +
-          '<td><span class="badge badge--' + CIDA_UTILS.escapeHtml(record.status) + '">' +
+          '<td><span class="badge badge--' + statusTone + '">' +
           CIDA_UTILS.escapeHtml(formatMaintenanceStatus(record.status)) + "</span></td>" +
+          "<td>" + CIDA_UTILS.escapeHtml(expiryStr) + expiryBadge + "</td>" +
           "<td>" + CIDA_UTILS.escapeHtml(record.location + (record.site ? " / " + record.site : "")) + "</td>" +
           "</tr>"
         );
@@ -628,27 +714,59 @@
       var equipmentName = selectedOption ? selectedOption.dataset.name : machineId;
       var equipmentId = selectedOption ? selectedOption.dataset.regnum : machineId;
 
+      var session = JSON.parse(sessionStorage.getItem("cida_session") || "null");
+      var token = session && session.token ? session.token : "";
+      var docFields = ["motorTrafficRegistrationCertificate", "revenueLicense", "revenueReport"];
+      var documents = {};
+
+      CIDA_UTILS.setFeedback(feedback, "Uploading documents\u2026", "info");
+
+      for (var i = 0; i < docFields.length; i++) {
+        var field = docFields[i];
+        var file = formData.get(field);
+        if (file && file.size > 0) {
+          var uploadData = new FormData();
+          uploadData.append("file", file);
+          try {
+            var uploadRes = await fetch("api/documents", {
+              method: "POST",
+              headers: { "Authorization": "Bearer " + token },
+              body: uploadData
+            });
+            var uploadResult = await uploadRes.json();
+            if (uploadResult.success) {
+              documents[field] = uploadResult.filename;
+            } else {
+              CIDA_UTILS.setFeedback(feedback, "Upload failed for " + field + ": " + uploadResult.message, "error");
+              return;
+            }
+          } catch (e) {
+            CIDA_UTILS.setFeedback(feedback, "Network error uploading " + field + ".", "error");
+            return;
+          }
+        }
+      }
+
+      CIDA_UTILS.setFeedback(feedback, "Submitting to CIDA\u2026", "info");
+
       await CIDA_DB.insert("maintenance", {
         ownerId: owner.id,
         equipmentId: equipmentId,
         equipmentName: equipmentName,
         maintenanceDate: String(formData.get("maintenanceDate") || ""),
-        status: String(formData.get("status") || "scheduled"),
+        status: "pending",
         maintenanceType: String(formData.get("maintenanceType") || "service"),
         location: String(formData.get("location") || "").trim(),
         site: String(formData.get("site") || "").trim(),
-        documents: {
-          motorTrafficRegistrationCertificate: (formData.get("motorTrafficRegistrationCertificate") || {}).name || "",
-          revenueLicense: (formData.get("revenueLicense") || {}).name || "",
-          revenueReport: (formData.get("revenueReport") || {}).name || "",
-        },
+        documents: documents,
         createdAt: Date.now(),
       });
 
       form.reset();
       await populateMaintenanceMachineDropdown(owner.id);
       await renderOwnerMaintenanceTable(owner.id);
-      CIDA_UTILS.setFeedback(feedback, "Maintenance record saved.", "success");
+      await renderMaintenanceNotifications(owner.id);
+      CIDA_UTILS.setFeedback(feedback, getText("maintenance.submittedFeedback", "Maintenance report submitted to CIDA for review."), "success");
     });
   }
 
@@ -675,6 +793,7 @@
       wireMaintenanceForm(owner);
       await populateMaintenanceMachineDropdown(owner.id);
       await renderOwnerMaintenanceTable(owner.id);
+      await renderMaintenanceNotifications(owner.id);
     }
   });
 })();

@@ -28,11 +28,14 @@
 
   <main class="page-shell page-shell--dashboard">
 
+    <!-- Maintenance expiry / renewal notifications -->
+    <div id="maintenance-notifications" hidden></div>
+
     <section class="panel">
       <div class="section-head">
         <div>
           <p class="eyebrow">New Entry</p>
-          <h2>Log Maintenance Record</h2>
+          <h2>Submit Maintenance Report to CIDA</h2>
         </div>
       </div>
 
@@ -55,15 +58,6 @@
           </select>
         </label>
         <label>
-          <span>Status</span>
-          <select name="status" required>
-            <option value="scheduled">Scheduled</option>
-            <option value="in_progress">In Progress</option>
-            <option value="completed">Completed</option>
-            <option value="overdue">Overdue</option>
-          </select>
-        </label>
-        <label>
           <span>Location</span>
           <input type="text" name="location" required placeholder="e.g. Colombo">
         </label>
@@ -83,7 +77,7 @@
           <span>Revenue Report</span>
           <input type="file" name="revenueReport" accept=".pdf,image/*">
         </label>
-        <button class="button button--primary grid-span-2" type="submit" style="margin-top: 1rem;">Save Maintenance Record</button>
+        <button class="button button--primary grid-span-2" type="submit" style="margin-top: 1rem;">Submit to CIDA</button>
       </form>
 
       <div id="owner-maintenance-feedback" class="feedback" aria-live="polite"></div>
@@ -103,12 +97,13 @@
               <th>Equipment</th>
               <th>Date</th>
               <th>Type</th>
-              <th>Status</th>
+              <th>Approval Status</th>
+              <th>Expiry Date</th>
               <th>Location / Site</th>
             </tr>
           </thead>
           <tbody id="owner-maintenance-body">
-            <tr><td colspan="5" class="empty-state">Loading...</td></tr>
+            <tr><td colspan="6" class="empty-state">Loading...</td></tr>
           </tbody>
         </table>
       </div>

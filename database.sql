@@ -108,6 +108,11 @@ CREATE TABLE IF NOT EXISTS `machinery` (
 -- Equipment maintenance records.
 -- owner_id has a proper FK constraint (Priority 5).
 -- documents is stored as JSON.
+-- Workflow statuses:
+--   pending  — submitted by owner, awaiting admin review
+--   approved — approved by admin (record expires 365 days after maintenance_date)
+--   rejected — rejected by admin
+-- Legacy operational statuses (pre-workflow): scheduled, in_progress, completed, overdue
 -- ----------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `maintenance` (
   `id`               VARCHAR(50)   NOT NULL,
@@ -115,7 +120,7 @@ CREATE TABLE IF NOT EXISTS `maintenance` (
   `equipment_id`     VARCHAR(100)  NOT NULL,
   `equipment_name`   VARCHAR(150)  NOT NULL,
   `maintenance_date` VARCHAR(10)   NOT NULL,
-  `status`           VARCHAR(30)   DEFAULT 'scheduled',
+  `status`           VARCHAR(30)   DEFAULT 'pending',
   `maintenance_type` VARCHAR(20)   DEFAULT 'service',
   `location`         VARCHAR(150)  DEFAULT '',
   `site`             VARCHAR(150)  DEFAULT '',
